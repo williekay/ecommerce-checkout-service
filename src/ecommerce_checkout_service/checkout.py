@@ -79,7 +79,42 @@ class CheckoutService:
             return order, breakdown, False
 
     def get_order(self, order_id: str) -> Order:
-        return self._orders[order_id]
+        try:
+            return self._orders[order_id]
+        except KeyError:
+            raise KeyError(f"unknown order {order_id!r}") from None
+
+    def list_orders(self, *, status: str | None = None, limit: int = 50,
+                    offset: int = 0) -> dict:
+        if limit < 1 or offset < 0:
+            raise ValueError("limit must be positive and offset non-negative")
+        with self._lock:
+            orders = list(self._orders.values())
+            if status is not None:
+                orders = [o for o in orders if o.status.value == status]
+            page = orders[offset:offset + limit]
+            return {"items": page, "total": len(orders),
+                    "limit": limit, "offset": offset}
+
+    def cancel_order(self, order_id: str) -> Order:
+        with self._lock:
+            order = self.get_order(order_id)
+            order.transition(OrderStatus.CANCELLED)
+            return order
+
+    def fulfill_order(self, order_id: str) -> Order:
+        with self._lock:
+            order = self.get_order(order_id)
+            order.transition(OrderStatus.FULFILLED)
+            return order
+
+    def refund_order(self, order_id: str) -> dict:
+        with self._lock:
+            order = self.get_order(order_id)
+            order.transition(OrderStatus.REFUNDED)
+            refund = self.provider.create_refund(order.payment_id or "", order.total)
+            return {"order_id": order.id, "status": order.status.value,
+                    "refund": refund}
 
     def verify_signature(self, body: bytes, signature_header: str,
                          now: int | None = None) -> None:
@@ -119,6 +154,9 @@ class CheckoutService:
             try:
                 if event_type == "payment.succeeded":
                     order.transition(OrderStatus.PAID)
+                    applied = True
+                elif event_type == "charge.refunded":
+                    order.transition(OrderStatus.REFUNDED)
                     applied = True
                 elif event_type == "payment.failed":
                     order.transition(OrderStatus.PAYMENT_FAILED)

@@ -14,6 +14,8 @@ class CartItem:
     unit_price: Decimal
     quantity: int = 1
     def __post_init__(self):
+        if not str(self.sku).strip() or not str(self.name).strip():
+            raise ValueError("sku and name are required")
         object.__setattr__(self, "unit_price", money(self.unit_price))
         if self.quantity <= 0:
             raise ValueError("quantity must be positive")
@@ -36,6 +38,31 @@ class Cart:
                                            existing.quantity + item.quantity))
                 return
         self.items.append(item)
+    def remove(self, sku: str) -> None:
+        before = len(self.items)
+        self.items = [i for i in self.items if i.sku != sku]
+        if len(self.items) == before:
+            raise ValueError(f"sku {sku!r} not in cart")
+
+    def set_quantity(self, sku: str, quantity: int) -> None:
+        if quantity < 0:
+            raise ValueError("quantity cannot be negative")
+        if quantity == 0:
+            self.remove(sku)
+            return
+        for idx, item in enumerate(self.items):
+            if item.sku == sku:
+                self.items[idx] = CartItem(item.sku, item.name, item.unit_price, quantity)
+                return
+        raise ValueError(f"sku {sku!r} not in cart")
+
+    def clear(self) -> None:
+        self.items.clear()
+
+    @property
+    def item_count(self) -> int:
+        return sum(i.quantity for i in self.items)
+
     @property
     def subtotal(self) -> Decimal:
         return money(sum((i.amount for i in self.items), Decimal("0")))
@@ -46,6 +73,7 @@ class OrderStatus(Enum):
     FULFILLED = "fulfilled"
     CANCELLED = "cancelled"
     PAYMENT_FAILED = "payment_failed"
+    REFUNDED = "refunded"
 
 # The order state machine. Anything not listed here is rejected, so an order
 # can never jump cancelled -> paid or fulfilled -> pending, however the
@@ -54,8 +82,9 @@ TRANSITIONS = {
     OrderStatus.PENDING_PAYMENT: {OrderStatus.PAID, OrderStatus.PAYMENT_FAILED,
                                   OrderStatus.CANCELLED},
     OrderStatus.PAYMENT_FAILED: {OrderStatus.PENDING_PAYMENT, OrderStatus.CANCELLED},
-    OrderStatus.PAID: {OrderStatus.FULFILLED, OrderStatus.CANCELLED},
-    OrderStatus.FULFILLED: set(),
+    OrderStatus.PAID: {OrderStatus.FULFILLED, OrderStatus.CANCELLED, OrderStatus.REFUNDED},
+    OrderStatus.FULFILLED: {OrderStatus.REFUNDED},
+    OrderStatus.REFUNDED: set(),
     OrderStatus.CANCELLED: set(),
 }
 

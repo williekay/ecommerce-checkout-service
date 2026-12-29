@@ -38,6 +38,16 @@ class FakePaymentProvider:
         self.charges.append(payment)
         return payment
 
+    def create_refund(self, payment_id: str, amount: Decimal) -> dict:
+        """Fake refund record; moves no money, like everything here."""
+        refund = {"id": f"re_fake_{uuid.uuid4().hex[:16]}",
+                  "payment_id": payment_id, "amount": str(amount),
+                  "status": "succeeded"}
+        self.charges.append({"id": refund["id"], "order_id": "",
+                             "amount": str(-amount), "currency": "CAD",
+                             "status": "refund"})
+        return refund
+
     def sign_webhook(self, body: bytes, timestamp: int | None = None) -> str:
         ts = int(time.time()) if timestamp is None else timestamp
         signed = f"{ts}.".encode() + body
