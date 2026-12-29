@@ -65,6 +65,8 @@ make test && make demo
 docker compose up --build
 ```
 
+Docker build and run verified Dec 29, 2026: image `williekay/ecommerce-checkout-service:local` built from this Dockerfile and the container health endpoint returned 200.
+
 Config: `CHECKOUT_HOST/PORT/DB_PATH/LOG_LEVEL`, JSON via `--config`, and
 `CHECKOUT_WEBHOOK_SECRET` from the environment in any real deployment (the
 built-in default is a labelled test secret for the fake provider only).
