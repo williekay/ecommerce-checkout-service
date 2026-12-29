@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ecommerce-checkout-service"
+version = "0.1.0"
+description = "Checkout service with idempotency keys, a labelled fake payment provider, and signed webhook handling"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "William Kwaw Nrenzah" }]
+dependencies = []
+
+[tool.setuptools.packages.find]
+where = ["src"]
